@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/correction/v1",
+  "title": "Correction",
+  "description": "A human override of an agent output — the flywheel's raw material. Ground truth and enrichment are stored separately (ADR-0012).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["correction_id", "agent_run_id", "workflow", "target", "agent_output", "human_output", "reason_code", "reason_text", "operator_id", "created_at"],
+  "properties": {
+    "correction_id": { "type": "string", "pattern": "^cx_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "agent_run_id": { "type": "string", "pattern": "^ar_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "workflow": { "type": "string" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["field", "action", "routing", "whole_output"] },
+        "path": { "type": "string", "description": "JSON pointer to the corrected field, or action id" }
+      }
+    },
+    "agent_output": { "description": "What the agent produced (any JSON value)" },
+    "human_output": { "description": "What the human changed it to (any JSON value)" },
+    "document_ground_truth": {
+      "description": "What the source document/screen actually said, verbatim — null if the source truly did not contain it",
+      "type": ["string", "null"]
+    },
+    "enrichment": {
+      "type": ["string", "null"],
+      "description": "Business knowledge the human added that was NOT on the source (candidate rule material — never extractor training material)"
+    },
+    "reason_code": {
+      "type": "string",
+      "enum": ["extraction_error", "missing_rule", "rule_misapplied", "ambiguous_source", "operator_preference", "source_error", "stale_context", "other"]
+    },
+    "reason_text": { "type": "string", "minLength": 5, "maxLength": 500, "description": "Mandatory — the operator's reasoning is what promotes to rules (Pallet Continuous Intelligence pattern)" },
+    "operator_id": { "type": "string" },
+    "promoted_rule_ref": { "type": "string", "pattern": "^rl_" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "meta": { "type": "object" }
+  }
+}

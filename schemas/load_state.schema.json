@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/load_state/v1",
+  "title": "LoadState",
+  "description": "Canonical load spine (brief component #8): the one shipment entity all agents read/write through. Synced from the Aljex feed; versioned for read-verify-write (ADR-0005).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["load_id", "status", "customer", "stops", "version", "updated_at", "updated_by"],
+  "properties": {
+    "load_id": { "type": "string", "pattern": "^ld_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "aljex_pro": { "type": "string", "description": "Aljex pro number once known" },
+    "status": {
+      "type": "string",
+      "enum": ["quoted", "tendered", "booked", "covered", "dispatched", "at_pickup", "loaded", "in_transit", "at_consignee", "delivered", "pod_received", "invoiced", "paid", "cancelled"],
+      "description": "Lifecycle stages per RDS ops (pre-delivery stages are what the exec dashboard tracks)"
+    },
+    "customer": { "type": "string" },
+    "customer_ref": { "type": "string", "description": "Customer's own order/PO number" },
+    "equipment": { "type": "string" },
+    "mode": { "type": "string", "enum": ["ftl", "ltl", "drayage", "intermodal", "expedited", "transload"] },
+    "stops": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["seq", "kind", "city", "state"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 0 },
+          "kind": { "type": "string", "enum": ["pickup", "delivery", "transload", "rail_ramp", "port"] },
+          "facility": { "type": "string" },
+          "city": { "type": "string" },
+          "state": { "type": "string", "maxLength": 2 },
+          "window_start": { "type": "string", "format": "date-time" },
+          "window_end": { "type": "string", "format": "date-time" },
+          "appointment_confirmed": { "type": "boolean" }
+        }
+      }
+    },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sell_cents": { "type": "integer" },
+        "buy_cents": { "type": "integer" },
+        "fsc_cents": { "type": "integer" },
+        "accessorials_cents": { "type": "integer" },
+        "currency": { "type": "string", "default": "USD" }
+      }
+    },
+    "carrier": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "mc": { "type": "string" },
+        "identity_verified": { "type": "boolean", "description": "Fraud posture: set by identity workflow before dispatch" }
+      }
+    },
+    "source_refs": { "type": "array", "items": { "type": "string" }, "description": "Message ids / portal posting ids / eval refs that created or mutated this load" },
+    "version": { "type": "integer", "minimum": 1, "description": "Optimistic-concurrency version; every mutation increments; writers must read-verify-write" },
+    "aljex_synced_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "updated_by": { "type": "string", "enum": ["aljex_sync", "agent", "human"] },
+    "meta": { "type": "object" }
+  }
+}

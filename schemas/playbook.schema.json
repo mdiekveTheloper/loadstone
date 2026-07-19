@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/playbook/v1",
+  "title": "Playbook",
+  "description": "Versioned SOP for one workflow. Drafted from tagged steps; human-edited; the agent runtime executes against this.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["playbook_id", "workflow", "version", "status", "trigger", "steps", "provenance"],
+  "properties": {
+    "playbook_id": { "type": "string", "pattern": "^pb_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "workflow": { "type": "string" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "status": { "type": "string", "enum": ["draft", "active", "deprecated"] },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "detail"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["email_received", "portal_posting", "schedule", "manual", "tms_event"] },
+        "detail": { "type": "string" }
+      }
+    },
+    "preconditions": { "type": "array", "items": { "type": "string" } },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["seq", "intent", "system", "executor", "risk_tier"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 0 },
+          "intent": { "type": "string", "maxLength": 300 },
+          "system": { "type": "string" },
+          "executor": { "type": "string", "enum": ["agent", "human", "agent_with_approval"] },
+          "risk_tier": { "type": "string", "enum": ["T0_read", "T1_draft", "T2_write", "T3_external"] },
+          "action_template": { "type": "string", "description": "Structured instruction the runtime renders (may reference extracted fields)" },
+          "rule_refs": { "type": "array", "items": { "type": "string", "pattern": "^rl_" } },
+          "escalation_if": { "type": "string", "description": "Condition under which this step escalates to a human — required when the source ambiguity was not deterministic" },
+          "success_check": { "type": "string" }
+        }
+      }
+    },
+    "postconditions": { "type": "array", "items": { "type": "string" } },
+    "eval_set_ref": { "type": "string", "description": "Path/tag of the eval-case set that specifies this playbook (ADR-0011)" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sessions", "author"],
+      "properties": {
+        "sessions": { "type": "array", "items": { "type": "string", "pattern": "^cs_" } },
+        "author": { "type": "string" },
+        "drafted_by_model": { "type": "boolean" }
+      }
+    },
+    "changelog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "date", "note"],
+        "properties": {
+          "version": { "type": "string" },
+          "date": { "type": "string", "format": "date-time" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "meta": { "type": "object" }
+  }
+}

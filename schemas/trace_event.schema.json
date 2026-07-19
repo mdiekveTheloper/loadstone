@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/trace_event/v1",
+  "title": "TraceEvent",
+  "description": "M-F09/L9: append-only, ordered event within an agent run. The union of a run's trace events must be sufficient to replay the run: input → prompt → model call → retrieved rules → validation → routing → approval → execution → read-back → correction. Missing links fail the M00 replay test.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["trace_id", "agent_run_id", "tenant_id", "seq", "ts", "kind", "ref"],
+  "properties": {
+    "trace_id": { "type": "string", "pattern": "^tr_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "agent_run_id": { "type": "string", "pattern": "^ar_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "tenant_id": { "type": "string" },
+    "seq": { "type": "integer", "minimum": 0, "description": "Monotonic within the run" },
+    "ts": { "type": "string", "format": "date-time" },
+    "kind": {
+      "type": "string",
+      "enum": ["input_received", "source_parsed", "rules_retrieved", "model_call", "validation", "confidence", "routing", "approval_staged", "approval_decided", "execution_dispatched", "execution_readback", "escalation", "correction_recorded", "error", "budget_breaker"]
+    },
+    "ref": { "type": "string", "description": "ID or content-hash of the artifact this event points at (message id, model_call row, rl_/ap_/cx_ id, payload hash)" },
+    "payload_digest": { "type": "string", "description": "sha256 of the event's full payload stored in the events table — events are hash-chained per run via prev_digest" },
+    "prev_digest": { "type": "string", "description": "Digest of previous event in this run (tamper-evidence for the audit chain)" },
+    "meta": { "type": "object" }
+  }
+}

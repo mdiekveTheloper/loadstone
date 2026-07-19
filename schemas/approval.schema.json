@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/approval/v1",
+  "title": "Approval",
+  "description": "A staged consequential action awaiting (or holding) a human decision. No T2/T3 action executes without an unexpired approved row (ADR-0005).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["approval_id", "agent_run_id", "tenant_id", "action", "authorization_hash", "risk_tier", "status", "created_at", "expires_at"],
+  "properties": {
+    "approval_id": { "type": "string", "pattern": "^ap_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "agent_run_id": { "type": "string", "pattern": "^ar_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "tenant_id": { "type": "string", "description": "Customer/tenant scope (M-F10); 'rds' for the pilot" },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "operation", "target_ref", "payload", "idempotency_key", "remote_precondition"],
+      "properties": {
+        "system": { "type": "string", "enum": ["aljex", "email", "portal", "spreadsheet", "internal"] },
+        "operation": { "type": "string", "description": "e.g. create_shipment, update_stop, send_draft" },
+        "target_ref": { "type": "string", "description": "load_id / remote record id / message id the action targets; REQUIRED — an unbound write is unauthorizable" },
+        "payload": { "type": "object", "description": "The EXACT payload that will be executed" },
+        "idempotency_key": { "type": "string" },
+        "remote_precondition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["remote_read_at", "remote_record_fingerprint"],
+          "description": "M-F01: local version is NOT remote concurrency control. Execution MUST re-read the remote record immediately before dispatch and abort on fingerprint mismatch; post-write read-back verifies postconditions.",
+          "properties": {
+            "remote_read_at": { "type": "string", "format": "date-time" },
+            "remote_record_fingerprint": { "type": "string", "description": "sha256 over the canonicalized remote business fields the payload depends on ('none' for create-new)" },
+            "compared_fields": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "expected_version": { "type": "integer", "description": "Local load_state.version (secondary check only — see remote_precondition)" }
+      }
+    },
+    "authorization_hash": {
+      "type": "string",
+      "description": "M-F02: sha256(canonical({tenant_id, system, operation, target_ref, payload, remote_record_fingerprint, idempotency_key, risk_tier, expires_at})). The ENTIRE envelope is immutable after approval; execution recomputes and must match. Payload-only hashing is insufficient."
+    },
+    "risk_tier": { "type": "string", "enum": ["T1_draft", "T2_write", "T3_external"] },
+    "diff_preview": { "type": "string", "description": "Human-readable before/after shown to the approver" },
+    "status": { "type": "string", "enum": ["pending", "approved", "rejected", "expired", "executed", "failed", "compensated"] },
+    "decided_by": { "type": "string" },
+    "decided_at": { "type": "string", "format": "date-time" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": "string", "format": "date-time", "description": "Stale approvals must never execute; default TTL 4h, config per workflow" },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "executed_at": { "type": "string", "format": "date-time" },
+        "result_ref": { "type": "string" },
+        "error": { "type": "string" },
+        "compensating_action_ref": { "type": "string", "description": "Approval id of the rollback action, if one was run" }
+      }
+    },
+    "meta": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "executed" } } },
+      "then": {
+        "required": ["decided_by", "decided_at", "execution"],
+        "properties": { "execution": { "required": ["executed_at"] } }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["approved", "rejected"] } } },
+      "then": { "required": ["decided_by", "decided_at"] }
+    },
+    {
+      "if": { "properties": { "status": { "const": "compensated" } } },
+      "then": { "properties": { "execution": { "required": ["compensating_action_ref"] } } }
+    }
+  ]
+}

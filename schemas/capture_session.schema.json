@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/capture_session/v1",
+  "title": "CaptureSession",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["session_id", "operator_id", "machine_id", "source", "started_at", "ended_at", "consent", "app_allowlist", "frames", "input_events"],
+  "properties": {
+    "session_id": { "type": "string", "pattern": "^cs_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "operator_id": { "type": "string", "description": "Pseudonymous operator key (op_jeremy, op_mike, op_rochelle) — never a legal name" },
+    "machine_id": { "type": "string" },
+    "source": { "type": "string", "enum": ["screenpipe", "native_capture", "synthetic"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": "string", "format": "date-time" },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["screen_only", "mic_mode", "policy_version"],
+      "properties": {
+        "screen_only": { "type": "boolean", "const": true },
+        "mic_mode": { "type": "string", "enum": ["off", "push_to_talk"] },
+        "policy_version": { "type": "string" }
+      }
+    },
+    "app_allowlist": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "description": "Apps/window-title patterns eligible for capture; ingestion drops all frames not matching (ADR-0010)"
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ts", "app", "window_title"],
+        "properties": {
+          "ts": { "type": "string", "format": "date-time" },
+          "app": { "type": "string" },
+          "window_title": { "type": "string", "x-redaction": "required" },
+          "ocr_text": { "type": "string", "x-redaction": "required" },
+          "frame_ref": { "type": "string", "description": "Relative path to stored image; media never committed to git" },
+          "url_host": { "type": "string", "description": "Hostname only when app is a browser; full URLs are not stored" }
+        }
+      }
+    },
+    "input_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ts", "kind"],
+        "properties": {
+          "ts": { "type": "string", "format": "date-time" },
+          "kind": { "type": "string", "enum": ["click", "double_click", "key_burst", "paste", "scroll", "app_switch"] },
+          "app": { "type": "string" },
+          "target_hint": { "type": "string", "x-redaction": "required", "description": "Nearby label/field name if known — never raw typed content" },
+          "key_burst_len": { "type": "integer", "minimum": 0, "description": "Length of typing burst; content itself is NOT stored" }
+        }
+      }
+    },
+    "narration": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ts", "transcript"],
+        "properties": {
+          "ts": { "type": "string", "format": "date-time" },
+          "transcript": { "type": "string", "x-redaction": "required" }
+        }
+      }
+    },
+    "retention_expires_at": { "type": "string", "format": "date-time" },
+    "meta": { "type": "object" }
+  }
+}

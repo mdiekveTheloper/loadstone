@@ -1,0 +1,8 @@
+node_modules/
+.data/
+.env
+.reports/
+*.db
+media/
+dist/
+.DS_Store

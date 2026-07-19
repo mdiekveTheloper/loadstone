@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/agent_run/v1",
+  "title": "AgentRun",
+  "description": "M-F05/M-F09: the authoritative causal spine of every agent execution. Approvals, corrections, model calls, and trace events all reference agent_run_id; given any of their IDs, one query reconstructs the full run without application logs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent_run_id", "tenant_id", "workflow", "trigger", "started_at", "status"],
+  "properties": {
+    "agent_run_id": { "type": "string", "pattern": "^ar_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "tenant_id": { "type": "string" },
+    "workflow": { "type": "string" },
+    "playbook_ref": { "type": "string", "pattern": "^pb_" },
+    "playbook_version": { "type": "string" },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["email_received", "portal_posting", "schedule", "manual", "tms_event", "replay"] },
+        "ref": { "type": "string", "description": "Message id / posting id / eval case id" }
+      }
+    },
+    "started_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": "string", "format": "date-time" },
+    "status": { "type": "string", "enum": ["running", "completed", "escalated", "failed", "aborted"] },
+    "routing": { "type": "string", "enum": ["auto", "review", "escalate"] },
+    "rules_retrieved": { "type": "array", "items": { "type": "string", "pattern": "^rl_" }, "description": "Exact active rule set consulted (audit + eval reproducibility)" },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_model_calls": { "type": "integer" },
+        "max_cost_cents": { "type": "integer" },
+        "max_wall_ms": { "type": "integer" },
+        "consumed_cost_cents": { "type": "integer" },
+        "breaker_tripped": { "type": "boolean" }
+      },
+      "description": "L9/LLM10: unbounded loops are forbidden; every run carries caps and records consumption"
+    },
+    "outcome_refs": { "type": "array", "items": { "type": "string" }, "description": "approval ids, correction ids, artifacts produced" },
+    "meta": { "type": "object" }
+  }
+}

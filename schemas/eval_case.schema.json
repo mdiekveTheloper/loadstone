@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/eval_case/v1",
+  "title": "EvalCase",
+  "description": "One labeled example: input + frozen context + expected output. The eval set IS the workflow spec (ADR-0011).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "workflow", "split", "input", "context_snapshot", "expected", "field_criticality", "source", "created_at"],
+  "properties": {
+    "case_id": { "type": "string", "pattern": "^ec_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "workflow": { "type": "string" },
+    "split": { "type": "string", "enum": ["regression", "holdout"], "description": "regression = run in CI and rule backtests; holdout = touched only for milestone gates" },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "content_ref", "content_hash"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["email", "pdf", "spreadsheet", "portal_frame", "tms_record", "mixed"] },
+        "content_ref": { "type": "string", "description": "Path under fixtures/ — scrubbed or synthetic only" },
+        "content_hash": { "type": "string", "description": "sha256 of content — immutability guard" }
+      }
+    },
+    "context_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frozen_at"],
+      "properties": {
+        "frozen_at": { "type": "string", "format": "date-time" },
+        "market_rates": { "type": "object", "description": "Rate data as of frozen_at (quoting workflows) — prevents eval contamination by live rates" },
+        "tms_state_refs": { "type": "array", "items": { "type": "string" } },
+        "active_rules": { "type": "array", "items": { "type": "string", "pattern": "^rl_" }, "description": "Rule set version the expectation assumes" }
+      }
+    },
+    "expected": { "type": "object", "description": "Expected structured output (shape defined per workflow target schema)" },
+    "target_schema_id": { "type": "string", "description": "M-F06: schema $id+version the expected output conforms to" },
+    "target_schema_hash": { "type": "string", "description": "sha256 of the target schema at labeling time" },
+    "decision_context_manifest_hash": { "type": "string", "description": "sha256 over the canonicalized full decision context (rule snapshot, TMS refs content, rate source, tz) — replay must reproduce or fail with context-mismatch, never silently drift" },
+    "prompt_version": { "type": "string" },
+    "scoring_policy_version": { "type": "string" },
+    "field_criticality": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "enum": ["critical", "major", "minor"] },
+      "description": "Per-field weight for accuracy scoring; critical fields gate acceptance"
+    },
+    "expected_routing": { "type": "string", "enum": ["auto", "review", "escalate"], "description": "For confidence-routing tests: what the pipeline should do with this case" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["recording", "historical", "correction", "synthetic"] },
+        "ref": { "type": "string" }
+      }
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "meta": { "type": "object" }
+  }
+}

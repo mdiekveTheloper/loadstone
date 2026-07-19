@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/rule/v1",
+  "title": "Rule",
+  "description": "One atomic, plain-English operating fact in the customer rules registry (brief component #7; Pallet memory pattern).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rule_id", "statement", "taxonomy", "applies_to_workflows", "source", "status", "created_at"],
+  "properties": {
+    "rule_id": { "type": "string", "pattern": "^rl_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "statement": {
+      "type": "string",
+      "maxLength": 240,
+      "description": "Atomic plain-English fact, e.g. 'Carrier (account) freight ships 07:00–22:00 PT; after-hours tenders roll to next day unless marked HOT.'"
+    },
+    "taxonomy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topic"],
+      "properties": {
+        "topic": { "type": "string", "enum": ["customer_default", "process_edge_case", "carrier_instruction", "facility_instruction", "pricing", "compliance", "escalation_path"] },
+        "customer": { "type": "string" },
+        "facility": { "type": "string" },
+        "carrier": { "type": "string" },
+        "lane": { "type": "string", "description": "origin_state-dest_state or specific city pair" },
+        "equipment": { "type": "string" }
+      }
+    },
+    "applies_to_workflows": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject_path", "operator", "value", "severity"],
+      "description": "M-F12: machine-enforceable form. Rules WITHOUT a constraint may inform retrieval/prompting but may NEVER authorize, block, or validate a write — narrative is not executable.",
+      "properties": {
+        "subject_path": { "type": "string", "description": "JSON pointer into the target document, e.g. /equipment" },
+        "operator": { "type": "string", "enum": ["eq", "neq", "in", "not_in", "gte", "lte", "between", "matches", "required", "forbidden"] },
+        "value": { "description": "Comparand (any JSON value; array for in/between)" },
+        "unit": { "type": "string" },
+        "severity": { "type": "string", "enum": ["block", "review", "warn"] }
+      }
+    },
+    "conflict_group": { "type": "string", "description": "T1: rules sharing a conflict_group are mutually exclusive per entity scope; activation with an unresolved overlapping active rule in the same group must fail pending human resolution" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["correction", "email_mining", "tms_history", "narration", "manual", "tagged_step"] },
+        "ref": { "type": "string", "description": "ID of the originating artifact (cx_/cs_/ws_ id, message id, or 'manual')" }
+      }
+    },
+    "status": { "type": "string", "enum": ["proposed", "backtested", "active", "rejected", "retired"] },
+    "backtest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_at", "cases_run", "pass_rate", "regressions"],
+      "properties": {
+        "run_at": { "type": "string", "format": "date-time" },
+        "cases_run": { "type": "integer", "minimum": 0 },
+        "pass_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "regressions": { "type": "integer", "minimum": 0 },
+        "report_ref": { "type": "string" }
+      },
+      "description": "Required before status=active (ADR-0004). regressions must equal 0 for activation."
+    },
+    "approved_by": { "type": "string" },
+    "supersedes": { "type": "string", "pattern": "^rl_" },
+    "superseded_by": { "type": "string", "pattern": "^rl_", "description": "Forward link set on retirement — never delete, only invalidate (Graphiti pattern)" },
+    "temporal": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Bi-temporal validity (L1 research, ADR-0013): world time vs belief time. Handles retroactive corrections ('rate changed in May, learned in July') and effective-dated rules (seasonal/contractual).",
+      "properties": {
+        "valid_from": { "type": "string", "format": "date-time", "description": "When the fact became true in the world" },
+        "valid_to": { "type": "string", "format": "date-time", "description": "When the fact stopped being true in the world (null = still true)" },
+        "asserted_at": { "type": "string", "format": "date-time", "description": "When we learned/recorded it" },
+        "retracted_at": { "type": "string", "format": "date-time", "description": "When we stopped believing it" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Poisoning forensics + precedence (OWASP ASI06 / MINJA defenses)",
+      "properties": {
+        "author": { "type": "string" },
+        "trust_tier": { "type": "string", "enum": ["human_confirmed", "enrichment", "proposed_auto"], "description": "Precedence order for conflicts: human_confirmed > enrichment > proposed_auto (ChatGPT saved-memories pattern)" },
+        "admitting_backtest_ref": { "type": "string" }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "ACE-style helpful/harmful counters, updated by backtests and corrections; drives deprecation review",
+      "properties": {
+        "applications": { "type": "integer", "minimum": 0 },
+        "helpful_count": { "type": "integer", "minimum": 0 },
+        "harmful_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "meta": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "active" } } },
+      "then": {
+        "required": ["backtest", "approved_by", "provenance"],
+        "properties": {
+          "backtest": {
+            "required": ["run_at", "cases_run", "pass_rate", "regressions"],
+            "properties": {
+              "regressions": { "const": 0 },
+              "cases_run": { "minimum": 1 }
+            }
+          },
+          "provenance": { "required": ["trust_tier"] }
+        }
+      }
+    }
+  ]
+}

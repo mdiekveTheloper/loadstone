@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loadstone.local/schemas/workflow_step/v1",
+  "title": "WorkflowStep",
+  "description": "One tagged step within a capture session. Produced by the M02 tagger (human or model-assisted).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["step_id", "session_id", "workflow", "seq", "t_start", "t_end", "action_type", "systems", "description", "ambiguity", "disposition", "tagged_by"],
+  "properties": {
+    "step_id": { "type": "string", "pattern": "^ws_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "session_id": { "type": "string", "pattern": "^cs_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "workflow": { "type": "string", "description": "Workflow key, e.g. spot_quote, load_build, invoice_chase" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "t_start": { "type": "string", "format": "date-time" },
+    "t_end": { "type": "string", "format": "date-time" },
+    "action_type": { "type": "string", "enum": ["read", "enter_data", "decide", "navigate", "communicate", "verify", "wait"] },
+    "systems": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "description": "aljex | greenscreens | blueyonder | sap | email | excel | portal:<host> | other:<name>" }
+    },
+    "description": { "type": "string", "maxLength": 500 },
+    "inputs_observed": { "type": "array", "items": { "type": "string" } },
+    "outputs_observed": { "type": "array", "items": { "type": "string" } },
+    "ambiguity": {
+      "type": "string",
+      "enum": ["deterministic", "judgment_in_rules", "pure_judgment"],
+      "description": "Bucket classification — drives automation treatment (brief §4). decide steps must not be deterministic."
+    },
+    "disposition": {
+      "type": "string",
+      "enum": ["automate", "simplify_first", "eliminate", "keep_human"],
+      "description": "First-principles gate BEFORE automation treatment: eliminate = this step exists only because of a fixable upstream defect (missing integration, duplicate entry, workaround) — record the root cause in disposition_reason and do NOT build an agent for it. Question the requirement → delete → simplify → automate, in that order."
+    },
+    "disposition_reason": { "type": "string", "maxLength": 300, "description": "Required when disposition != automate: the upstream fix or simplification that beats automating this step" },
+    "decision_criteria_observed": { "type": "string", "description": "Required when action_type=decide: what the operator appeared to weigh" },
+    "rule_candidates": { "type": "array", "items": { "type": "string" }, "description": "Plain-English facts implied by this step, for M03 proposal" },
+    "tagged_by": { "type": "string", "enum": ["human", "model_confirmed_by_human", "model"] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "meta": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "action_type": { "const": "decide" } } },
+      "then": { "properties": { "ambiguity": { "enum": ["judgment_in_rules", "pure_judgment"] } }, "required": ["decision_criteria_observed"] }
+    },
+    {
+      "if": { "properties": { "disposition": { "enum": ["simplify_first", "eliminate", "keep_human"] } } },
+      "then": { "required": ["disposition_reason"] }
+    }
+  ]
+}
